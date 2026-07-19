@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block body %}
+<section class="hero-page">
+<header class="landing-header container-fluid">
+  <a class="brand" href="/"><span class="brand-mark">MA</span><span>MÉTODO<br>ABREU</span></a>
+  <nav class="d-none d-md-flex gap-4"><a href="/">Início</a><a href="{{ url_for('sobre') }}">Sobre</a><a href="{{ whatsapp_link }}" target="_blank">Contato</a></nav>
+  <a class="btn btn-red" href="{{ url_for('login') }}">Login</a>
+</header>
+<div class="container py-5"><div class="panel" style="max-width:900px;margin:auto"><p class="eyebrow">Sobre o Método</p><h1 class="mb-4">Método Abreu Performance</h1><p class="lead">O Método Abreu nasceu para ajudar pessoas, especialmente o público 30+, a conquistarem saúde, força, autoestima e qualidade de vida por meio de treinamento inteligente, personalizado e sustentável.</p><p>Com atendimento presencial, online e híbrido, o Personal Abreu desenvolve programas respeitando a rotina, os objetivos e as limitações de cada aluno. A metodologia combina treinamento de força, condicionamento, mobilidade e acompanhamento de desempenho para gerar evolução real com segurança.</p><p>A plataforma digital organiza treinos, avaliações, evolução física, pagamentos e comunicação em uma experiência premium para alunos e para o personal.</p><a class="btn btn-red btn-lg mt-3 btn-white-text" href="{{ whatsapp_link }}" target="_blank">Conhecer o Método</a></div></div>
+</section>
+{% endblock %}

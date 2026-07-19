@@ -1,17 +1,4 @@
 {% extends 'base.html' %}
 {% block body %}
-<main class="login-page">
-  <section class="login-card">
-    <div class="brand big"><span class="brand-mark">MA</span><span>MÉTODO<br>ABREU</span></div>
-    <h1>Seu melhor resultado começa aqui.</h1>
-    <p>Entre como aluno ou personal. Use admin@metodo.com para painel administrativo.</p>
-    <form method="post">
-      <label>E-mail</label><input name="email" type="email" placeholder="seuemail@exemplo.com" required>
-      <label>Senha</label><input name="senha" type="password" placeholder="••••••••" required>
-      <button class="btn btn-red w-100 mt-3">Entrar</button>
-    </form>
-    <a class="btn btn-outline-light w-100 mt-3" href="{{ url_for('home') }}">Voltar</a>
-    <p class="slogan">Disciplina hoje, liberdade amanhã.</p>
-  </section>
-</main>
+<section class="login-page"><form class="login-card" method="post"><a class="brand big" href="/"><span class="brand-mark">MA</span><span>MÉTODO<br>ABREU</span></a><h1>Entrar</h1><p>Acesse sua área de treino ou painel do personal.</p><label>E-mail</label><input name="email" autocomplete="email" required><label>Senha</label><input type="password" name="senha" autocomplete="current-password" required><button class="btn btn-red w-100 mt-4">Acessar plataforma</button><p class="slogan">Performance • Disciplina • Resultado</p></form></section>
 {% endblock %}

@@ -1,9 +1,9 @@
 {% extends 'base.html' %}{% from 'components.html' import sidebar %}
 {% block body %}
 <div class="app-shell">{{ sidebar('dashboard') }}<main class="main-area">
-  <div class="topbar"><div><h1>Olá, Personal! 👊</h1><p>Aqui está o resumo do seu negócio hoje.</p></div><div class="avatar-admin">Personal<br><small>Administrador</small></div></div>
+  <div class="topbar"><div><h1>Olá, {{ current_user.nome }}! 👊</h1><p>Aqui está o resumo do seu negócio hoje.</p></div><div class="avatar-admin">{{ current_user.nome }}<br><small>Administrador</small></div></div>
   <section class="kpi-grid">
-    <article class="kpi"><span>Alunos ativos</span><strong>{{ alunos|selectattr('status','equalto','Ativa')|list|length }}</strong><small class="green">+12 este mês</small><i data-lucide="users"></i></article>
+    <article class="kpi"><span>Alunos ativos</span><strong>{{ alunos|selectattr('status','equalto','Ativo')|list|length }}</strong><small class="green">+12 este mês</small><i data-lucide="users"></i></article>
     <article class="kpi"><span>Treinos hoje</span><strong>24</strong><small>+5 em relação a ontem</small><i data-lucide="dumbbell"></i></article>
     <article class="kpi"><span>Avaliações</span><strong>18</strong><small class="green">+3 este mês</small><i data-lucide="trending-up"></i></article>
     <article class="kpi"><span>Receita mensal</span><strong>R$ {{ '%.2f'|format(receita + pendente) }}</strong><small class="green">85% recebido</small><i data-lucide="badge-dollar-sign"></i></article>

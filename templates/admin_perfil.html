@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% from 'components.html' import sidebar %}
+{% block title %}Meu cadastro | Método Abreu{% endblock %}
+{% block body %}
+<div class="app-shell">{{ sidebar('perfil_admin') }}<main class="main-area">
+  <div class="topbar"><div><h1>Meu cadastro</h1><p>Dados profissionais e segurança do acesso administrativo.</p></div><div class="avatar-admin"><strong>{{ current_user.nome }}</strong><br><small>Administrador</small></div></div>
+  <form class="panel form-grid admin-profile-form" method="post">
+    <label>Nome do administrador<input name="nome" value="{{ current_user.nome }}" required></label>
+    <label>E-mail de acesso<input type="email" name="email" value="{{ current_user.email }}" required></label>
+    <label>Telefone<input name="telefone" value="{{ current_user.telefone or '' }}"></label>
+    <label>Instagram<input name="instagram" value="{{ current_user.instagram or '' }}" placeholder="@perfil"></label>
+    <label>CREF<input name="cref" value="{{ current_user.cref or '' }}"></label>
+    <label>Especialidade<input name="especialidade" value="{{ current_user.especialidade or '' }}"></label>
+    <div class="span2 profile-divider"><span>Alteração de senha</span></div>
+    <label>Senha atual<input type="password" name="senha_atual" autocomplete="current-password"><small>Preencha somente para trocar a senha.</small></label>
+    <label>Nova senha<input type="password" name="nova_senha" minlength="6" autocomplete="new-password"></label>
+    <label>Confirmar nova senha<input type="password" name="confirmar_senha" minlength="6" autocomplete="new-password"></label>
+    <div class="span2"><button class="btn btn-red" type="submit"><i data-lucide="save"></i> Salvar alterações</button></div>
+  </form>
+</main></div>
+{% endblock %}

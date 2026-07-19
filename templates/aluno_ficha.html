@@ -1,0 +1,61 @@
+{% extends 'base.html' %}{% from 'components.html' import sidebar %}
+{% block title %}Ficha de {{ aluno.nome }} | Método Abreu{% endblock %}
+{% block body %}
+<div class="app-shell">{{ sidebar('alunos') }}<main class="main-area">
+  <div class="topbar"><div><h1>Ficha completa do aluno</h1><p>Dados cadastrais, avaliações, evolução, treinos e financeiro em um só lugar.</p></div><div class="action-group"><a class="btn btn-darkline" href="{{ url_for('alunos') }}">Voltar</a><a class="btn btn-red" href="{{ url_for('aluno_editar', id=aluno.id) }}">Editar cadastro</a></div></div>
+
+  <section class="panel student-record-head">
+    <div class="profile-photo">{{ aluno.nome[0] }}</div>
+    <div><span class="eyebrow">{{ aluno.modalidade }}</span><h2>{{ aluno.nome }}</h2><p>{{ aluno.objetivo or 'Objetivo ainda não informado' }}</p></div>
+    <div class="record-status"><span class="badge-status {{ 'inactive' if aluno.status!='Ativo' else '' }}">{{ aluno.status }}</span><small>Aluno desde {{ aluno.data_inicio or '-' }}</small></div>
+  </section>
+
+  <nav class="record-tabs">
+    {% for key,label,icon in [('resumo','Resumo','layout-dashboard'),('dados','Dados','user-round'),('avaliacoes','Avaliações','activity'),('evolucao','Evolução','trending-up'),('financeiro','Financeiro','wallet'),('treinos','Treinos','dumbbell'),('notas','Notas','notebook-pen')] %}
+      <a class="{{ 'active' if aba==key }}" href="{{ url_for('aluno_ficha', id=aluno.id, aba=key) }}"><i data-lucide="{{ icon }}"></i>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if aba=='resumo' %}
+  <div class="kpi-grid record-kpis">
+    <article class="kpi"><span>Idade</span><strong>{{ idade if idade is not none else '-' }}</strong><small>anos</small><i data-lucide="cake"></i></article>
+    <article class="kpi"><span>Peso atual</span><strong>{{ ultima.peso if ultima and ultima.peso else aluno.peso_atual or '-' }}</strong><small>kg</small><i data-lucide="scale"></i></article>
+    <article class="kpi"><span>IMC</span><strong>{{ imc or '-' }}</strong><small>índice corporal</small><i data-lucide="gauge"></i></article>
+    <article class="kpi"><span>Financeiro pendente</span><strong>R$ {{ '%.2f'|format(financeiro.pendente) }}</strong><small>{{ mensalidades|length }} lançamento(s)</small><i data-lucide="circle-dollar-sign"></i></article>
+  </div>
+  <div class="dashboard-grid">
+    <section class="panel"><div class="panel-title"><h2>Visão de evolução</h2><a href="{{ url_for('aluno_ficha', id=aluno.id, aba='evolucao') }}">Abrir gráfico</a></div>{% if avaliacoes %}<canvas id="recordSummaryChart" height="115"></canvas>{% else %}<div class="empty-state"><i data-lucide="activity"></i><p>Nenhuma avaliação registrada.</p><a class="btn btn-red" href="{{ url_for('aluno_ficha', id=aluno.id, aba='avaliacoes', nova=1) }}">Fazer avaliação</a></div>{% endif %}</section>
+    <section class="panel"><h2>Contato e acesso</h2><div class="detail-list"><div><span>E-mail</span><strong>{{ aluno.email or '-' }}</strong></div><div><span>Telefone</span><strong>{{ aluno.telefone or '-' }}</strong></div><div><span>Data de nascimento</span><strong>{{ aluno.data_nascimento or '-' }}</strong></div><div><span>Última avaliação</span><strong>{{ ultima.data_avaliacao if ultima else '-' }}</strong></div></div></section>
+  </div>
+  {% elif aba=='dados' %}
+  <section class="panel"><div class="panel-title"><h2>Informações cadastrais</h2><a href="{{ url_for('aluno_editar', id=aluno.id) }}">Editar</a></div><div class="details-grid">
+    {% for label,value in [('Nome',aluno.nome),('E-mail',aluno.email),('Telefone',aluno.telefone),('CPF',aluno.cpf),('Nascimento',aluno.data_nascimento),('Idade',idade),('Sexo',aluno.sexo),('Modalidade',aluno.modalidade),('Objetivo',aluno.objetivo),('Altura inicial',aluno.altura_cadastro),('Peso inicial',aluno.peso_inicial),('Meta de peso',aluno.meta_peso)] %}<div><span>{{ label }}</span><strong>{{ value if value is not none and value!='' else '-' }}</strong></div>{% endfor %}
+  </div></section>
+  {% elif aba=='avaliacoes' %}
+  <section class="panel"><div class="panel-title"><h2>Nova avaliação</h2><span class="badge-status">Pode ser preenchida agora ou depois</span></div>
+    <form class="form-grid" method="post" action="{{ url_for('aluno_avaliacao_nova', id=aluno.id) }}">
+      <label>Data<div class="date-field"><input type="date" name="data_avaliacao" required><i data-lucide="calendar-days"></i></div></label><label>Peso (kg)<input name="peso" type="number" step="0.1"></label><label>Altura (m)<input name="altura" type="number" step="0.01"></label><label>Gordura corporal (%)<input name="percentual_gordura" type="number" step="0.1"></label><label>Massa magra (kg)<input name="massa_magra" type="number" step="0.1"></label><label>Cintura (cm)<input name="cintura" type="number" step="0.1"></label><label>Quadril (cm)<input name="quadril" type="number" step="0.1"></label><label>Peito (cm)<input name="peito" type="number" step="0.1"></label><label>Braço (cm)<input name="braco" type="number" step="0.1"></label><label>Coxa (cm)<input name="coxa" type="number" step="0.1"></label><label>Panturrilha (cm)<input name="panturrilha" type="number" step="0.1"></label><label class="span2">Notas da avaliação<textarea name="observacoes"></textarea></label><div class="span2"><button class="btn btn-red">Salvar avaliação</button></div>
+    </form>
+  </section>
+  <section class="panel mt-3"><h2>Histórico de avaliações</h2><div class="table-scroll"><table class="premium-table"><thead><tr><th>Data</th><th>Peso</th><th>Gordura</th><th>Massa magra</th><th>Cintura</th><th>Notas</th></tr></thead><tbody>{% for av in avaliacoes|reverse %}<tr><td>{{ av.data_avaliacao }}</td><td>{{ av.peso or '-' }}</td><td>{{ av.percentual_gordura or '-' }}</td><td>{{ av.massa_magra or '-' }}</td><td>{{ av.cintura or '-' }}</td><td>{{ av.observacoes or '-' }}</td></tr>{% else %}<tr><td colspan="6">Nenhuma avaliação registrada.</td></tr>{% endfor %}</tbody></table></div></section>
+  {% elif aba=='evolucao' %}
+  <section class="panel"><div class="panel-title"><h2>Gráfico de evolução</h2><span>{{ avaliacoes|length }} avaliação(ões)</span></div><div class="chart-selector"><button class="active" data-series="peso">Peso</button><button data-series="cintura">Cintura</button><button data-series="gordura">Gordura corporal</button><button data-series="massa_magra">Massa magra</button></div>{% if avaliacoes %}<canvas id="recordEvolutionChart" height="105"></canvas>{% else %}<div class="empty-state"><p>Cadastre uma avaliação para gerar o gráfico.</p></div>{% endif %}</section>
+  {% elif aba=='financeiro' %}
+  <div class="kpi-grid record-kpis"><article class="kpi"><span>Total lançado</span><strong>R$ {{ '%.2f'|format(financeiro.total) }}</strong><i data-lucide="receipt-text"></i></article><article class="kpi"><span>Total pago</span><strong class="green">R$ {{ '%.2f'|format(financeiro.pago) }}</strong><i data-lucide="badge-check"></i></article><article class="kpi"><span>Pendente</span><strong class="redtxt">R$ {{ '%.2f'|format(financeiro.pendente) }}</strong><i data-lucide="clock-alert"></i></article><article class="kpi"><span>Lançamentos</span><strong>{{ mensalidades|length }}</strong><i data-lucide="wallet-cards"></i></article></div>
+  <section class="panel"><h2>Histórico financeiro</h2><div class="table-scroll"><table class="premium-table"><thead><tr><th>Mês</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Comprovante</th></tr></thead><tbody>{% for m in mensalidades %}<tr><td>{{ m.mes }}</td><td>{{ m.vencimento }}</td><td>R$ {{ '%.2f'|format(m.valor) }}</td><td><span class="badge-status {{ 'inactive' if m.status!='Pago' else '' }}">{{ m.status }}</span></td><td>{% if m.comprovante %}<a href="/static/uploads/comprovantes/{{ m.comprovante }}" target="_blank">Ver arquivo</a>{% else %}-{% endif %}</td></tr>{% else %}<tr><td colspan="5">Sem lançamentos financeiros.</td></tr>{% endfor %}</tbody></table></div></section>
+  {% elif aba=='treinos' %}
+  <div class="workout-grid">{% for t in treinos %}<article class="panel"><span class="eyebrow">{{ t.tipo }}</span><h2>{{ t.nome }}</h2><p>{{ t.dias_semana or 'Dias não definidos' }}</p><span class="badge-status {{ 'inactive' if t.status!='Enviado' else '' }}">{{ t.status }}</span><div class="mt-3"><a class="btn btn-darkline" href="{{ url_for('treino_editar', id=t.id) }}">Abrir treino</a></div></article>{% else %}<section class="panel"><p>Nenhum treino vinculado.</p></section>{% endfor %}</div>
+  <section class="panel mt-3"><h2>Execuções recentes</h2>{% for ex in execucoes %}<div class="mini-row"><div class="mini-avatar"><i data-lucide="check"></i></div><div><strong>{{ ex.treino_nome }}</strong><small>{{ ex.data_execucao }} · {{ ex.status }}</small></div><span>{{ ex.finalizado_em or ex.iniciado_em }}</span></div>{% else %}<p>Nenhum treino executado.</p>{% endfor %}</section>
+  {% elif aba=='notas' %}
+  <section class="panel"><h2>Observações gerais do aluno</h2><div class="note-box">{{ aluno.observacoes or 'Nenhuma observação cadastrada.' }}</div><div class="mt-3"><a class="btn btn-red" href="{{ url_for('aluno_editar', id=aluno.id) }}">Editar observações</a></div></section>
+  {% endif %}
+</main></div>
+<script>
+const recordData = {{ chart|tojson }};
+const commonOptions = {responsive:true, plugins:{legend:{labels:{color:'#fff'}}}, scales:{x:{ticks:{color:'#9da0aa'},grid:{color:'rgba(255,255,255,.06)'}},y:{ticks:{color:'#9da0aa'},grid:{color:'rgba(255,255,255,.06)'}}}};
+const summaryCanvas=document.getElementById('recordSummaryChart'); if(summaryCanvas){new Chart(summaryCanvas,{type:'line',data:{labels:recordData.labels,datasets:[{label:'Peso (kg)',data:recordData.peso,borderColor:'#ef1f25',backgroundColor:'rgba(239,31,37,.16)',fill:true,tension:.35}]},options:commonOptions});}
+const evoCanvas=document.getElementById('recordEvolutionChart'); let evoChart=null; const labels={peso:'Peso (kg)',cintura:'Cintura (cm)',gordura:'Gordura corporal (%)',massa_magra:'Massa magra (kg)'};
+function drawSeries(series){if(!evoCanvas)return;if(evoChart)evoChart.destroy();evoChart=new Chart(evoCanvas,{type:'line',data:{labels:recordData.labels,datasets:[{label:labels[series],data:recordData[series],borderColor:'#ef1f25',backgroundColor:'rgba(239,31,37,.16)',fill:true,tension:.35,pointRadius:5}]},options:commonOptions});}
+if(evoCanvas){drawSeries('peso');document.querySelectorAll('[data-series]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-series]').forEach(x=>x.classList.remove('active'));b.classList.add('active');drawSeries(b.dataset.series);}));}
+</script>
+{% endblock %}

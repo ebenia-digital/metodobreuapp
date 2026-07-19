@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% from 'components.html' import sidebar %}
+{% block body %}
+<div class="app-shell">{{ sidebar('alunos') }}<main class="main-area">
+  <div class="topbar"><div><h1>{{ 'Editar aluno' if aluno else 'Novo aluno' }}</h1><p>{{ 'Atualize os dados completos, o acesso e a situação da assinatura.' if aluno else 'Faça o cadastro inicial. A avaliação poderá ser realizada agora ou depois.' }}</p></div><a class="btn btn-darkline" href="{{ url_for('alunos') }}">Voltar</a></div>
+  <form class="panel form-grid" method="post">
+    <label>Nome<input name="nome" value="{{ aluno.nome if aluno else '' }}" required></label>
+    <label>E-mail<input type="email" name="email" value="{{ aluno.email if aluno else '' }}"></label>
+    <label>Telefone / WhatsApp<input name="telefone" value="{{ aluno.telefone if aluno else '' }}"></label>
+    <label>Data de nascimento<div class="date-field"><input type="date" name="data_nascimento" value="{{ aluno.data_nascimento if aluno and aluno.data_nascimento else '' }}"><i data-lucide="calendar-days"></i></div></label>
+    <label>Sexo<select name="sexo"><option value="">Selecione</option>{% for s in ['Feminino','Masculino','Outro','Prefiro não informar'] %}<option value="{{ s }}" {{ 'selected' if aluno and aluno.sexo==s else '' }}>{{ s }}</option>{% endfor %}</select></label>
+    <label>Objetivo<input name="objetivo" value="{{ aluno.objetivo if aluno else '' }}"></label>
+    <label>Modalidade<select name="modalidade">{% set modalidade = aluno.modalidade if aluno else 'Híbrido' %}<option {{ 'selected' if modalidade=='Presencial' else '' }}>Presencial</option><option {{ 'selected' if modalidade=='Online' else '' }}>Online</option><option {{ 'selected' if modalidade=='Híbrido' else '' }}>Híbrido</option></select></label>
+    {% if aluno %}
+      <label>CPF<input name="cpf" value="{{ aluno.cpf or '' }}"></label>
+      <label>Altura inicial (m)<input name="altura_cadastro" type="number" step="0.01" value="{{ aluno.altura_cadastro or '' }}"></label>
+      <label>Peso inicial (kg)<input name="peso_inicial" type="number" step="0.1" value="{{ aluno.peso_inicial or '' }}"></label>
+      <label>Peso atual (kg)<input name="peso_atual" type="number" step="0.1" value="{{ aluno.peso_atual or '' }}"></label>
+      <label>Meta de peso (kg)<input name="meta_peso" type="number" step="0.1" value="{{ aluno.meta_peso or '' }}"></label>
+      <label>Status<select name="status">{% for st in ['Ativo','Inativo','Cancelado'] %}<option value="{{ st }}" {{ 'selected' if aluno.status==st else '' }}>{{ st }}</option>{% endfor %}</select></label>
+      <label>Nova senha<input name="nova_senha" type="password" placeholder="Deixe em branco para manter"></label>
+    {% else %}
+      <label>Após salvar<select name="avaliar_agora"><option value="nao">Abrir ficha completa</option><option value="sim">Realizar avaliação agora</option></select></label>
+    {% endif %}
+    <label class="span2">Observações iniciais<textarea name="observacoes">{{ aluno.observacoes if aluno else '' }}</textarea></label>
+    <div class="span2 form-actions"><button class="btn btn-red" type="submit">{{ 'Salvar alterações' if aluno else 'Cadastrar aluno' }}</button></div>
+  </form>
+</main></div>
+{% endblock %}

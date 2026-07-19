@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% from 'components.html' import sidebar %}
+{% block body %}<div class="app-shell">{{ sidebar('dashboard') }}<main class="main-area">
+<div class="topbar"><div><h1>Olá, {{ current_user.nome }}! 👊</h1><p>Aqui está o resumo do seu negócio hoje.</p></div><div class="avatar-admin">{{ current_user.nome }}<br><small>{{ unread_notifications }} notificações</small></div></div>
+<section class="kpi-grid">
+<article class="kpi"><span>Alunos ativos</span><strong>{{ stats.alunos }}</strong><small class="green">{{ stats.online }} online/híbrido</small><i data-lucide="users"></i></article>
+<article class="kpi"><span>Treinos enviados</span><strong>{{ stats.treinos }}</strong><small>Em acompanhamento</small><i data-lucide="dumbbell"></i></article>
+<article class="kpi"><span>Pendências</span><strong>{{ stats.pendentes }}</strong><small class="redtxt">Financeiro</small><i data-lucide="bell"></i></article>
+<article class="kpi"><span>Receita mensal</span><strong>R$ {{ '%.2f'|format(stats.receita_prevista) }}</strong><small class="green">Prevista</small><i data-lucide="badge-dollar-sign"></i></article>
+</section>
+<section class="dashboard-grid">
+<article class="panel chart-panel"><div class="panel-title"><h2>Evolução de Alunos</h2><select><option>Este mês</option></select></div><canvas id="alunosChart"></canvas></article>
+<article class="panel"><div class="panel-title"><h2>Receita Mensal</h2></div><canvas id="receitaChart"></canvas></article>
+<article class="panel"><div class="panel-title"><h2>Pagamentos recentes</h2><a href="{{ url_for('financeiro') }}">Ver todos</a></div>{% for m in mensalidades %}<div class="mini-row"><div class="mini-avatar">{{ m.aluno[0] }}</div><div><strong>{{ m.aluno }}</strong><small>{{ m.mes }} • {{ m.status }}</small></div><span>R$ {{ '%.2f'|format(m.valor) }}</span></div>{% endfor %}</article>
+<article class="panel"><div class="panel-title"><h2>Notificações</h2><form method="post" action="{{ url_for('marcar_notificacoes') }}"><button class="btn btn-sm btn-darkline">Marcar lidas</button></form></div>{% for n in notifs %}<div class="mini-row"><div class="mini-avatar">!</div><div><strong>{{ n.titulo }}</strong><small>{{ n.mensagem }}</small></div><span>{{ 'Nova' if not n.lida else 'Lida' }}</span></div>{% endfor %}</article>
+</section></main></div>{% endblock %}
