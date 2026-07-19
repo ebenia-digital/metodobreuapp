@@ -1,37 +1,40 @@
-# Método Abreu Performance
+# Método Abreu Performance — Primeira Demo Funcional
 
-Sistema web premium em Flask para personal trainer, com área administrativa e área do aluno responsiva.
+Versão restaurada com visual da primeira demo `metodo_abreu_performance` e funcionalidades da versão oficial.
 
-## Como executar
-
-```powershell
-cd metodo_abreu_performance
-python -m venv .venv
-.\.venv\Scripts\activate
+## Render
+Build Command:
+```
 pip install -r requirements.txt
-python app.py
+```
+Start Command:
+```
+gunicorn app:app
 ```
 
-Abra no navegador:
+## Logins
+Admin: admin@metodoabreu.com / 123456
+Aluno: aluno@metodoabreu.com / 123456
 
-http://127.0.0.1:5000
+## Atualização V1.5
+- Imagem principal redimensionada para não sobrepor o botão "Área do aluno".
+- Removidos os exemplos de e-mail e senha dos campos de login.
+- Criado o menu "Meu cadastro" para o administrador editar nome, e-mail e senha.
+- Saudação do painel passa a utilizar o nome cadastrado do administrador.
+- Ícones dos campos de data receberam destaque branco.
 
-## Login demo
+Desenvolvido por Anderson Gomes 🦫
 
-- Administrador: use um e-mail contendo `admin` ou `personal`.
-- Aluno: use qualquer outro e-mail.
+## Versão 2.0 — ficha completa do aluno
 
-## Telas principais
+Esta versão mantém os módulos existentes (Dashboard, Alunos, Treinos, Avaliações, Consultoria Online, Financeiro e Relatórios) e acrescenta:
 
-- Landing page
-- Login
-- Dashboard do personal
-- Lista de alunos
-- Perfil completo do aluno
-- Treinos
-- Financeiro
-- Área mobile do aluno
-- Treino do aluno
-- Evolução
-- Financeiro do aluno
-- Perfil mobile
+- ficha completa por aluno com abas de resumo, dados, avaliações, evolução, financeiro, treinos e notas;
+- data de nascimento e idade calculada automaticamente;
+- avaliação opcional logo após o cadastro inicial;
+- gráfico de evolução física no painel administrativo;
+- cadastro profissional do administrador e alteração segura de senha;
+- migração automática do banco SQLite existente, sem apagar registros;
+- ícones de calendário maiores, brancos e com melhor contraste.
+
+Desenvolvido por Anderson Gomes 🦫
