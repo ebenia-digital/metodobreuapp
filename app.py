@@ -1,19 +1,82 @@
 import os
 import sqlite3
 from datetime import datetime, date, timedelta
+from urllib.parse import quote_plus
+import re
 from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from flask import Flask, render_template, request, redirect, url_for, session, flash, g
 
-app = Flask(__name__)
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'metodo-abreu-dev-key')
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
+STATIC_DIR = os.path.join(BASE_DIR, 'static')
+
+# Usa caminhos absolutos para que o Flask encontre os arquivos mesmo quando o
+# aplicativo é iniciado por um atalho, terminal ou pasta de trabalho diferente.
+app = Flask(__name__, template_folder=TEMPLATES_DIR, static_folder=STATIC_DIR)
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'metodo-abreu-dev-key')
 app.config['DATABASE'] = os.path.join(BASE_DIR, 'instance', 'metodo_abreu.db')
 app.config['UPLOAD_FOLDER'] = os.path.join(BASE_DIR, 'static', 'uploads', 'comprovantes')
 app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'pdf', 'webp'}
 WHATSAPP_LINK = 'https://wa.me/5521975141125?text=Ol%C3%A1%20Abreu!%20Conheci%20o%20M%C3%A9todo%20Abreu%20Performance%20e%20gostaria%20de%20saber%20mais%20sobre%20os%20treinos.'
+
+
+OBJETIVOS_PADRAO = [
+    'Emagrecimento', 'Hipertrofia', 'Força', 'Condicionamento físico',
+    'Saúde e qualidade de vida', 'Mobilidade', 'Definição muscular',
+    'Preparação esportiva', 'Reabilitação acompanhada', 'Postura e estabilidade'
+]
+
+EXERCICIOS_CATALOGO = {
+    'Peito': ['Supino reto com barra','Supino inclinado com halteres','Supino máquina','Crucifixo com halteres','Crossover no cabo','Flexão de braços'],
+    'Costas': ['Puxada frontal','Remada baixa','Remada curvada com barra','Remada unilateral com halter','Pulldown no cabo','Barra fixa assistida'],
+    'Ombros': ['Desenvolvimento com halteres','Desenvolvimento máquina','Elevação lateral','Elevação frontal','Crucifixo inverso','Face pull'],
+    'Braços': ['Rosca direta','Rosca alternada','Rosca martelo','Tríceps na polia','Tríceps francês','Tríceps testa'],
+    'Trapézio': ['Encolhimento com halteres','Encolhimento com barra','Remada alta no cabo','Face pull'],
+    'Inferiores': ['Agachamento livre','Agachamento no smith','Leg press 45°','Cadeira extensora','Mesa flexora','Cadeira flexora','Stiff com barra','Levantamento terra romeno','Elevação pélvica','Cadeira abdutora','Cadeira adutora','Panturrilha em pé'],
+    'Abdômen': ['Prancha frontal','Prancha lateral','Abdominal supra','Abdominal infra','Abdominal na polia','Dead bug'],
+    'Cardio': ['Caminhada na esteira','Corrida na esteira','Bicicleta ergométrica','Elíptico','Remo ergométrico','Escada'],
+    'Corpo inteiro': ['Burpee adaptado','Agachamento com desenvolvimento','Kettlebell swing','Farmers walk','Circuito funcional'],
+    'Mobilidade': ['Mobilidade de quadril','Mobilidade de tornozelo','Mobilidade torácica','Alongamento dinâmico de ombros','Cat-camel'],
+    'Aquecimento': ['Caminhada leve','Bicicleta leve','Mobilidade geral','Ativação de glúteos','Ativação escapular']
+}
+
+def video_busca_url(nome):
+    return 'https://www.youtube.com/results?search_query=' + quote_plus(f'{nome} execução correta exercício')
+
+def recomendacoes_negocio(objetivos, imc=None):
+    tags = {x.strip().lower() for x in (objetivos or '').split(',') if x.strip()}
+    recomendacoes = []
+    if 'emagrecimento' in tags or (imc is not None and imc >= 30):
+        recomendacoes.append('Priorize exercícios de baixo impacto, grandes grupos musculares e progressão gradual de cardio, respeitando avaliação e limitações individuais.')
+    if 'hipertrofia' in tags or 'definição muscular' in tags:
+        recomendacoes.append('Combine exercícios multiarticulares e isoladores, com progressão de carga, volume controlado e registro de execução.')
+    if 'força' in tags:
+        recomendacoes.append('Use movimentos básicos com técnica estável, séries de aproximação e aumento gradual de carga.')
+    if 'mobilidade' in tags or 'postura e estabilidade' in tags:
+        recomendacoes.append('Inclua mobilidade, estabilidade de core e exercícios corretivos definidos pelo profissional.')
+    if 'condicionamento físico' in tags or 'saúde e qualidade de vida' in tags:
+        recomendacoes.append('Equilibre resistência muscular, cardio e mobilidade, com intensidade compatível com o nível atual.')
+    return recomendacoes or ['Monte o treino conforme avaliação, experiência, disponibilidade e resposta individual do aluno.']
+
+
+
+def validar_arquivos_essenciais():
+    arquivos = [
+        os.path.join(TEMPLATES_DIR, 'base.html'),
+        os.path.join(TEMPLATES_DIR, 'components.html'),
+        os.path.join(TEMPLATES_DIR, 'acompanhamento.html'),
+        os.path.join(STATIC_DIR, 'css', 'style.css'),
+        os.path.join(STATIC_DIR, 'js', 'app.js'),
+    ]
+    ausentes = [os.path.relpath(caminho, BASE_DIR) for caminho in arquivos if not os.path.isfile(caminho)]
+    if ausentes:
+        raise RuntimeError(
+            'Instalação incompleta. Extraia novamente o ZIP inteiro. Arquivos ausentes: '
+            + ', '.join(ausentes)
+        )
 
 os.makedirs(os.path.dirname(app.config['DATABASE']), exist_ok=True)
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -52,7 +115,7 @@ def migrate_db():
     for column, definition in {
         'data_nascimento': 'TEXT', 'sexo': 'TEXT', 'cpf': 'TEXT',
         'altura_cadastro': 'REAL', 'peso_inicial': 'REAL',
-        'peso_atual': 'REAL', 'meta_peso': 'REAL'
+        'peso_atual': 'REAL', 'meta_peso': 'REAL', 'data_cancelamento': 'TEXT'
     }.items():
         ensure_column('alunos', column, definition)
     for column, definition in {
@@ -63,6 +126,23 @@ def migrate_db():
         'percentual_gordura': 'REAL', 'massa_magra': 'REAL', 'peito': 'REAL', 'panturrilha': 'REAL'
     }.items():
         ensure_column('avaliacoes', column, definition)
+    for column, definition in {
+        'dia_semana': 'TEXT',
+        'tipo_carga': "TEXT DEFAULT 'Livre / orientação'",
+        'carga_esquerda': 'REAL',
+        'carga_direita': 'REAL',
+        'peso_barra': 'REAL',
+        'carga_total': 'REAL',
+        'aquecimento_series': 'TEXT',
+        'aquecimento_repeticoes': 'TEXT',
+        'aquecimento_carga': 'TEXT',
+        'reconhecimento_series': 'TEXT',
+        'reconhecimento_repeticoes': 'TEXT',
+        'reconhecimento_carga': 'TEXT',
+        'catalogo_id': 'TEXT',
+        'video_url': 'TEXT'
+    }.items():
+        ensure_column('exercicios', column, definition)
 
 def calcular_idade(data_nascimento):
     if not data_nascimento:
@@ -73,6 +153,45 @@ def calcular_idade(data_nascimento):
         return hoje.year - nascimento.year - ((hoje.month, hoje.day) < (nascimento.month, nascimento.day))
     except (ValueError, TypeError):
         return None
+
+def parse_int(value, default=99):
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+def dia_semana_atual(data_ref=None):
+    data_ref = data_ref or date.today()
+    return ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'][data_ref.weekday()]
+
+def exercicios_do_dia(treino_id, data_ref=None):
+    dia = dia_semana_atual(data_ref)
+    rows = query('SELECT * FROM exercicios WHERE treino_id=? ORDER BY bloco, ordem, id', (treino_id,))
+    especificos = [r for r in rows if (r['dia_semana'] or '').strip()]
+    if not especificos:
+        return rows
+    return [r for r in rows if not (r['dia_semana'] or '').strip() or r['dia_semana'] == dia]
+
+def clone_treino_para_aluno(treino, aluno_id):
+    novo_id = execute(
+        'INSERT INTO treinos(aluno_id,modelo_id,nome,tipo,status,dias_semana,criado_em,enviado_em,observacoes) VALUES(?,?,?,?,?,?,?,?,?)',
+        (aluno_id, treino['modelo_id'], treino['nome'], 'Personalizado' if treino['tipo']=='Modelo' else treino['tipo'],
+         'Enviado', treino['dias_semana'], datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+         datetime.now().strftime('%d/%m/%Y %H:%M'), treino['observacoes'])
+    ).lastrowid
+    for ex in query('SELECT * FROM exercicios WHERE treino_id=? ORDER BY bloco, ordem, id', (treino['id'],)):
+        execute('''INSERT INTO exercicios(
+                    treino_id,bloco,nome,grupo_muscular,series,repeticoes,carga,descanso,observacoes,ordem,dia_semana,
+                    tipo_carga,carga_esquerda,carga_direita,peso_barra,carga_total,
+                    aquecimento_series,aquecimento_repeticoes,aquecimento_carga,
+                    reconhecimento_series,reconhecimento_repeticoes,reconhecimento_carga,catalogo_id,video_url
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                (novo_id, ex['bloco'], ex['nome'], ex['grupo_muscular'], ex['series'], ex['repeticoes'], ex['carga'],
+                 ex['descanso'], ex['observacoes'], ex['ordem'], ex['dia_semana'],
+                 ex['tipo_carga'], ex['carga_esquerda'], ex['carga_direita'], ex['peso_barra'], ex['carga_total'],
+                 ex['aquecimento_series'], ex['aquecimento_repeticoes'], ex['aquecimento_carga'],
+                 ex['reconhecimento_series'], ex['reconhecimento_repeticoes'], ex['reconhecimento_carga'], ex['catalogo_id'], ex['video_url']))
+    return novo_id
 
 def init_db():
     schema = r'''
@@ -280,7 +399,7 @@ def get_or_create_execucao(treino_id, aluno_id):
     if execucao:
         return execucao
     eid = execute('INSERT INTO treino_execucoes(treino_id,aluno_id,data_execucao,status) VALUES(?,?,?,?)', (treino_id, aluno_id, hoje, 'Em andamento')).lastrowid
-    exercicios = query('SELECT id FROM exercicios WHERE treino_id=? ORDER BY bloco, ordem', (treino_id,))
+    exercicios = exercicios_do_dia(treino_id)
     for ex in exercicios:
         execute('INSERT INTO exercicio_execucoes(execucao_id,exercicio_id,concluido) VALUES(?,?,0)', (eid, ex['id']))
     return query('SELECT * FROM treino_execucoes WHERE id=?', (eid,), one=True)
@@ -290,6 +409,90 @@ def progresso_execucao(execucao_id):
     done = query('SELECT COUNT(*) c FROM exercicio_execucoes WHERE execucao_id=? AND concluido=1', (execucao_id,), one=True)['c'] or 0
     pct = int((done / total) * 100) if total else 0
     return {'total': total, 'done': done, 'pct': pct}
+
+
+def _dia_corresponde(valor, data_ref):
+    """Compara textos como Terça, Ter, Seg/Qua/Sex com a data informada."""
+    if not valor:
+        return False
+    nomes = {
+        0: ('segunda', 'seg'), 1: ('terça', 'terca', 'ter'), 2: ('quarta', 'qua'),
+        3: ('quinta', 'qui'), 4: ('sexta', 'sex'), 5: ('sábado', 'sabado', 'sáb', 'sab'),
+        6: ('domingo', 'dom')
+    }
+    texto = str(valor).lower().replace('–', '/').replace('-', '/').replace(',', '/').replace(';', '/')
+    partes = [p.strip() for p in texto.split('/') if p.strip()]
+    return any(p in nomes[data_ref.weekday()] for p in partes)
+
+
+def treino_programado_no_dia(treino, data_ref):
+    """Determina a programação usando o treino e, principalmente, os exercícios.
+
+    Em versões anteriores, a Central consultava somente ``treinos.dias_semana``.
+    Quando o Abreu definia o dia diretamente nos exercícios (ex.: Terça), o treino
+    era executado e aparecia no histórico, mas ficava fora dos indicadores do dia.
+    """
+    dias_treino = (treino['dias_semana'] or '').strip()
+    exercicios = query(
+        'SELECT dia_semana FROM exercicios WHERE treino_id=? ORDER BY id',
+        (treino['id'],)
+    )
+    dias_exercicios = [
+        (ex['dia_semana'] or '').strip()
+        for ex in exercicios
+        if (ex['dia_semana'] or '').strip()
+    ]
+
+    # Quando há dias definidos por exercício, eles são a fonte mais específica.
+    if dias_exercicios:
+        return any(_dia_corresponde(dia, data_ref) for dia in dias_exercicios)
+
+    # Sem programação por exercício, usa a programação geral do treino.
+    if dias_treino:
+        return _dia_corresponde(dias_treino, data_ref)
+
+    # Treino sem qualquer restrição de dia é considerado livre/disponível.
+    return True
+
+
+def whatsapp_numero(telefone):
+    digitos = re.sub(r'\D', '', telefone or '')
+    if len(digitos) in (10, 11):
+        digitos = '55' + digitos
+    return digitos
+
+
+def excluir_treino_completo(treino_id):
+    execucoes = query('SELECT id FROM treino_execucoes WHERE treino_id=?', (treino_id,))
+    for execucao in execucoes:
+        execute('DELETE FROM exercicio_execucoes WHERE execucao_id=?', (execucao['id'],))
+    execute('DELETE FROM treino_execucoes WHERE treino_id=?', (treino_id,))
+    execute('DELETE FROM exercicios WHERE treino_id=?', (treino_id,))
+    execute('DELETE FROM treinos WHERE id=?', (treino_id,))
+
+@app.template_filter('carga_exercicio')
+def carga_exercicio(ex):
+    tipo = (ex['tipo_carga'] or 'Livre / orientação') if 'tipo_carga' in ex.keys() else 'Livre / orientação'
+    carga = (ex['carga'] or '').strip() if ex['carga'] is not None else ''
+    if tipo == 'Por lado':
+        esq = ex['carga_esquerda'] or 0
+        dire = ex['carga_direita'] or 0
+        barra = ex['peso_barra'] or 0
+        total = ex['carga_total'] or (esq + dire + barra)
+        detalhes = f'{esq:g} kg esquerdo + {dire:g} kg direito'
+        if barra:
+            detalhes += f' + barra {barra:g} kg'
+        return f'{detalhes} = {total:g} kg total'
+    if tipo == 'Por halter':
+        if carga:
+            total = ex['carga_total']
+            return f'{carga} kg por halter' + (f' ({total:g} kg total)' if total else '')
+        return 'Por halter'
+    if tipo == 'Total':
+        return f'{carga} kg total' if carga else 'Carga total não informada'
+    if tipo in ('Peso corporal', 'Sem carga', 'Livre / orientação'):
+        return tipo
+    return f'{carga} kg — {tipo}' if carga else tipo
 
 @app.before_request
 def before():
@@ -326,7 +529,7 @@ def dashboard():
     user = current_user()
     if user['perfil'] == 'admin':
         stats = {
-            'alunos': query('SELECT COUNT(*) c FROM alunos', one=True)['c'],
+            'alunos': query("SELECT COUNT(*) c FROM alunos WHERE status='Ativo'", one=True)['c'],
             'pendentes': query("SELECT COUNT(*) c FROM mensalidades WHERE status IN ('Pendente','Aguardando confirmação','Vencido')", one=True)['c'],
             'receita': query("SELECT COALESCE(SUM(valor),0) s FROM mensalidades WHERE status='Pago'", one=True)['s'],
             'treinos': query('SELECT COUNT(*) c FROM treinos WHERE status=?', ('Enviado',), one=True)['c'],
@@ -335,7 +538,26 @@ def dashboard():
         }
         mensalidades = query('SELECT m.*, a.nome aluno FROM mensalidades m JOIN alunos a ON a.id=m.aluno_id ORDER BY m.id DESC LIMIT 6')
         notifs = query('SELECT * FROM notificacoes ORDER BY id DESC LIMIT 5')
-        return render_template('dashboard_admin.html', stats=stats, mensalidades=mensalidades, notifs=notifs)
+        meses = []
+        hoje = date.today().replace(day=1)
+        for deslocamento in range(5, -1, -1):
+            ano = hoje.year
+            mes = hoje.month - deslocamento
+            while mes <= 0:
+                mes += 12
+                ano -= 1
+            inicio = date(ano, mes, 1)
+            fim = date(ano + 1, 1, 1) if mes == 12 else date(ano, mes + 1, 1)
+            entradas = query('SELECT COUNT(*) c FROM alunos WHERE data_inicio>=? AND data_inicio<?', (inicio.isoformat(), fim.isoformat()), one=True)['c']
+            saidas = query('SELECT COUNT(*) c FROM alunos WHERE data_cancelamento>=? AND data_cancelamento<?', (inicio.isoformat(), fim.isoformat()), one=True)['c']
+            ativos = query("SELECT COUNT(*) c FROM alunos WHERE data_inicio<? AND (data_cancelamento IS NULL OR data_cancelamento='' OR data_cancelamento>=?)",
+                           (fim.isoformat(), fim.isoformat()), one=True)['c']
+            meses.append({'label': inicio.strftime('%m/%Y'), 'entradas': entradas, 'saidas': saidas, 'ativos': ativos})
+        recebido = float(query("SELECT COALESCE(SUM(valor),0) s FROM mensalidades WHERE status='Pago'", one=True)['s'] or 0)
+        pendente = float(query("SELECT COALESCE(SUM(valor),0) s FROM mensalidades WHERE status IN ('Pendente','Aguardando confirmação','Vencido','Recusado')", one=True)['s'] or 0)
+        chart_alunos = {'labels':[m['label'] for m in meses], 'entradas':[m['entradas'] for m in meses], 'saidas':[m['saidas'] for m in meses], 'ativos':[m['ativos'] for m in meses]}
+        chart_receita = {'recebido': recebido, 'pendente': pendente}
+        return render_template('dashboard_admin.html', stats=stats, mensalidades=mensalidades, notifs=notifs, chart_alunos=chart_alunos, chart_receita=chart_receita)
     aluno = query('SELECT * FROM alunos WHERE user_id=?', (user['id'],), one=True)
     mensalidades = query('SELECT * FROM mensalidades WHERE aluno_id=? ORDER BY id DESC', (aluno['id'],)) if aluno else []
     treinos = query('SELECT * FROM treinos WHERE aluno_id=? ORDER BY id DESC', (aluno['id'],)) if aluno else []
@@ -404,7 +626,8 @@ def aluno_novo():
         nome = request.form['nome'].strip()
         email = request.form.get('email','').strip().lower()
         telefone = request.form.get('telefone','').strip()
-        objetivo = request.form.get('objetivo','').strip()
+        objetivos = [x.strip() for x in request.form.getlist('objetivos') if x.strip()]
+        objetivo = ', '.join(objetivos) if objetivos else request.form.get('objetivo','').strip()
         modalidade = request.form.get('modalidade') or 'Híbrido'
         observacoes = request.form.get('observacoes','').strip()
         data_nascimento = request.form.get('data_nascimento') or None
@@ -424,7 +647,7 @@ def aluno_novo():
         if request.form.get('avaliar_agora') == 'sim':
             return redirect(url_for('aluno_ficha', id=aluno_id, aba='avaliacoes', nova=1))
         return redirect(url_for('aluno_ficha', id=aluno_id))
-    return render_template('aluno_form.html', aluno=None)
+    return render_template('aluno_form.html', aluno=None, objetivos_padrao=OBJETIVOS_PADRAO)
 
 @app.route('/alunos/<int:id>/editar', methods=['GET','POST'])
 @login_required
@@ -438,7 +661,8 @@ def aluno_editar(id):
         nome = request.form['nome'].strip()
         email = request.form.get('email','').strip().lower()
         telefone = request.form.get('telefone','').strip()
-        objetivo = request.form.get('objetivo','').strip()
+        objetivos = [x.strip() for x in request.form.getlist('objetivos') if x.strip()]
+        objetivo = ', '.join(objetivos) if objetivos else request.form.get('objetivo','').strip()
         modalidade = request.form.get('modalidade')
         status = request.form.get('status') or 'Ativo'
         observacoes = request.form.get('observacoes','').strip()
@@ -471,7 +695,7 @@ def aluno_editar(id):
         execute(sql, (user_id,nome,telefone,email,objetivo,modalidade,status,observacoes,data_nascimento,sexo,cpf,altura_cadastro,peso_inicial,peso_atual,meta_peso,id))
         flash('Aluno atualizado com sucesso.', 'success')
         return redirect(url_for('aluno_ficha', id=id))
-    return render_template('aluno_form.html', aluno=aluno)
+    return render_template('aluno_form.html', aluno=aluno, objetivos_padrao=OBJETIVOS_PADRAO)
 
 @app.route('/alunos/<int:id>/ficha')
 @login_required
@@ -484,7 +708,19 @@ def aluno_ficha(id):
     avaliacoes_rows = query('SELECT * FROM avaliacoes WHERE aluno_id=? ORDER BY data_avaliacao ASC, id ASC', (id,))
     mensalidades = query('SELECT * FROM mensalidades WHERE aluno_id=? ORDER BY vencimento DESC, id DESC', (id,))
     treinos_rows = query('SELECT * FROM treinos WHERE aluno_id=? ORDER BY id DESC', (id,))
-    execucoes = query('SELECT te.*, t.nome treino_nome FROM treino_execucoes te JOIN treinos t ON t.id=te.treino_id WHERE te.aluno_id=? ORDER BY te.id DESC', (id,))
+    execucoes_raw = query('SELECT te.*, t.nome treino_nome FROM treino_execucoes te JOIN treinos t ON t.id=te.treino_id WHERE te.aluno_id=? ORDER BY te.id DESC', (id,))
+    execucoes = []
+    for item in execucoes_raw:
+        registro = dict(item)
+        registro['progresso'] = progresso_execucao(item['id'])
+        registro['comentarios_exercicios'] = query('''
+            SELECT ex.nome, ee.carga_real, ee.reps_real, ee.comentario, ee.concluido_em
+            FROM exercicio_execucoes ee
+            JOIN exercicios ex ON ex.id=ee.exercicio_id
+            WHERE ee.execucao_id=? AND TRIM(COALESCE(ee.comentario,''))<>''
+            ORDER BY ex.bloco, ex.ordem, ex.id
+        ''', (item['id'],))
+        execucoes.append(registro)
     ultima = avaliacoes_rows[-1] if avaliacoes_rows else None
     primeira = avaliacoes_rows[0] if avaliacoes_rows else None
     idade = calcular_idade(aluno['data_nascimento'])
@@ -506,6 +742,19 @@ def aluno_ficha(id):
     return render_template('aluno_ficha.html', aluno=aluno, idade=idade, avaliacoes=avaliacoes_rows, mensalidades=mensalidades,
                            treinos=treinos_rows, execucoes=execucoes, ultima=ultima, primeira=primeira, imc=imc, chart=chart,
                            financeiro=financeiro, aba=request.args.get('aba','resumo'), abrir_avaliacao=request.args.get('nova')=='1')
+
+@app.route('/alunos/<int:id>/treinos/<int:treino_id>/remover', methods=['POST'])
+@login_required
+@admin_required
+def aluno_treino_remover(id, treino_id):
+    treino = query('SELECT * FROM treinos WHERE id=? AND aluno_id=?', (treino_id, id), one=True)
+    if not treino:
+        flash('Treino não encontrado para este aluno.', 'warning')
+        return redirect(url_for('aluno_ficha', id=id, aba='treinos'))
+
+    excluir_treino_completo(treino_id)
+    flash('Treino retirado do aluno com sucesso.', 'success')
+    return redirect(url_for('aluno_ficha', id=id, aba='treinos'))
 
 @app.route('/alunos/<int:id>/avaliacao', methods=['POST'])
 @login_required
@@ -532,7 +781,8 @@ def aluno_status(id, acao):
         flash('Aluno não encontrado.', 'danger')
         return redirect(url_for('alunos'))
     novo_status = 'Cancelado' if acao == 'cancelar' else 'Ativo'
-    execute('UPDATE alunos SET status=? WHERE id=?', (novo_status, id))
+    data_cancelamento = date.today().isoformat() if novo_status == 'Cancelado' else None
+    execute('UPDATE alunos SET status=?, data_cancelamento=? WHERE id=?', (novo_status, data_cancelamento, id))
     if aluno['user_id']:
         execute('UPDATE users SET ativo=? WHERE id=?', (1 if novo_status=='Ativo' else 0, aluno['user_id']))
     flash(f'Assinatura de {aluno["nome"]} atualizada para {novo_status}.', 'success')
@@ -628,6 +878,138 @@ def treinos():
     rows = query('SELECT * FROM treinos WHERE aluno_id=? AND status=? ORDER BY id DESC', (aluno['id'],'Enviado')) if aluno else []
     return render_template('treinos_aluno.html', treinos=rows)
 
+@app.route('/treinos/<int:id>/excluir', methods=['POST'])
+@login_required
+@admin_required
+def excluir_treino(id):
+    treino = query('SELECT * FROM treinos WHERE id=?', (id,), one=True)
+    if not treino:
+        flash('Treino não encontrado.', 'warning')
+        return redirect(url_for('treinos'))
+    nome = treino['nome']
+    excluir_treino_completo(id)
+    flash(f'Treino “{nome}” excluído definitivamente.', 'success')
+    return redirect(url_for('treinos'))
+
+
+@app.route('/acompanhamento')
+@login_required
+@admin_required
+def acompanhamento():
+    data_texto = request.args.get('data') or date.today().isoformat()
+    try:
+        data_ref = datetime.strptime(data_texto, '%Y-%m-%d').date()
+    except ValueError:
+        data_ref = date.today()
+        data_texto = data_ref.isoformat()
+
+    treinos_enviados = query('''
+        SELECT t.*, a.nome aluno_nome, a.telefone aluno_telefone, a.objetivo aluno_objetivo
+        FROM treinos t JOIN alunos a ON a.id=t.aluno_id
+        WHERE t.status='Enviado' AND a.status='Ativo'
+        ORDER BY a.nome, t.nome
+    ''')
+
+    # Execuções registradas na data também entram na movimentação, mesmo que o
+    # treino tenha sido reprogramado depois. Assim os cards ficam coerentes com
+    # o histórico operacional exibido na própria tela.
+    execucoes_data = query('''
+        SELECT te.*, t.nome treino_nome, t.status treino_status,
+               a.nome aluno_nome, a.telefone aluno_telefone,
+               a.objetivo aluno_objetivo, a.status aluno_status
+        FROM treino_execucoes te
+        JOIN treinos t ON t.id=te.treino_id
+        JOIN alunos a ON a.id=te.aluno_id
+        WHERE te.data_execucao=?
+        ORDER BY a.nome, t.nome, te.id DESC
+    ''', (data_texto,))
+
+    execucao_por_treino = {}
+    for ex in execucoes_data:
+        execucao_por_treino.setdefault(ex['treino_id'], ex)
+
+    # União dos treinos enviados com os treinos que tiveram execução na data.
+    treinos_por_id = {t['id']: t for t in treinos_enviados}
+    for ex in execucoes_data:
+        if ex['treino_id'] not in treinos_por_id:
+            treino = query('''
+                SELECT t.*, a.nome aluno_nome, a.telefone aluno_telefone,
+                       a.objetivo aluno_objetivo
+                FROM treinos t JOIN alunos a ON a.id=t.aluno_id
+                WHERE t.id=?
+            ''', (ex['treino_id'],), one=True)
+            if treino:
+                treinos_por_id[treino['id']] = treino
+
+    linhas = []
+    for treino in treinos_por_id.values():
+        execucao = execucao_por_treino.get(treino['id'])
+        programado = treino_programado_no_dia(treino, data_ref)
+
+        # Mostra os programados e também tudo o que realmente foi executado.
+        if not programado and not execucao:
+            continue
+
+        if execucao:
+            prog = progresso_execucao(execucao['id'])
+            status = (execucao['status'] or 'Em andamento').strip()
+            comentarios = query('''
+                SELECT ex.nome, ee.comentario, ee.carga_real, ee.reps_real
+                FROM exercicio_execucoes ee JOIN exercicios ex ON ex.id=ee.exercicio_id
+                WHERE ee.execucao_id=? AND TRIM(COALESCE(ee.comentario,''))<>''
+                ORDER BY ex.bloco, ex.ordem, ex.id
+            ''', (execucao['id'],))
+            feedback = execucao['feedback'] or ''
+            horario = execucao['finalizado_em'] or execucao['iniciado_em'] or ''
+        else:
+            exercicios_hoje = exercicios_do_dia(treino['id'], data_ref)
+            prog = {'done': 0, 'total': len(exercicios_hoje), 'pct': 0}
+            status, comentarios, feedback, horario = 'Pendente', [], '', ''
+
+        numero = whatsapp_numero(treino['aluno_telefone'])
+        mensagem = quote_plus(
+            f'Olá {treino["aluno_nome"]}! Vi que seu treino de hoje ainda está pendente. '
+            'Vamos manter a constância! Estou acompanhando sua evolução. '
+            'Bons treinos! Abreu 💪'
+        )
+        linhas.append({
+            'treino': dict(treino),
+            'execucao': dict(execucao) if execucao else None,
+            'status': status,
+            'progresso': prog,
+            'comentarios': comentarios,
+            'feedback': feedback,
+            'horario': horario,
+            'programado': programado,
+            'whatsapp_url': f'https://wa.me/{numero}?text={mensagem}' if numero else None
+        })
+
+    prioridade = {'Em andamento': 0, 'Pendente': 1, 'Concluído': 2}
+    linhas.sort(key=lambda l: (
+        prioridade.get(l['status'], 3),
+        l['treino']['aluno_nome'].lower(),
+        l['treino']['nome'].lower()
+    ))
+
+    totais = {
+        'programados': len(linhas),
+        'concluidos': sum(1 for l in linhas if l['status'] == 'Concluído'),
+        'andamento': sum(1 for l in linhas if l['status'] == 'Em andamento'),
+        'pendentes': sum(1 for l in linhas if l['status'] == 'Pendente')
+    }
+    historico = query('''
+        SELECT te.*, t.nome treino_nome, a.nome aluno_nome
+        FROM treino_execucoes te
+        JOIN treinos t ON t.id=te.treino_id
+        JOIN alunos a ON a.id=te.aluno_id
+        ORDER BY te.data_execucao DESC, te.id DESC LIMIT 100
+    ''')
+    return render_template(
+        'acompanhamento.html', linhas=linhas, totais=totais,
+        data_selecionada=data_texto, data_ref=data_ref, historico=historico
+    )
+
+
 @app.route('/treinos/criar', methods=['POST'])
 @login_required
 @admin_required
@@ -641,7 +1023,16 @@ def criar_treino():
     if modelo_treino_id:
         exs = query('SELECT * FROM exercicios WHERE treino_id=? ORDER BY bloco, ordem', (modelo_treino_id,))
         for ex in exs:
-            execute('INSERT INTO exercicios(treino_id,bloco,nome,grupo_muscular,series,repeticoes,carga,descanso,observacoes,ordem) VALUES(?,?,?,?,?,?,?,?,?,?)', (new_id,ex['bloco'],ex['nome'],ex['grupo_muscular'],ex['series'],ex['repeticoes'],ex['carga'],ex['descanso'],ex['observacoes'],ex['ordem']))
+            execute('''INSERT INTO exercicios(
+                        treino_id,bloco,nome,grupo_muscular,series,repeticoes,carga,descanso,observacoes,ordem,dia_semana,
+                        tipo_carga,carga_esquerda,carga_direita,peso_barra,carga_total,
+                        aquecimento_series,aquecimento_repeticoes,aquecimento_carga,
+                        reconhecimento_series,reconhecimento_repeticoes,reconhecimento_carga
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                    (new_id,ex['bloco'],ex['nome'],ex['grupo_muscular'],ex['series'],ex['repeticoes'],ex['carga'],ex['descanso'],ex['observacoes'],ex['ordem'],ex['dia_semana'],
+                     ex['tipo_carga'],ex['carga_esquerda'],ex['carga_direita'],ex['peso_barra'],ex['carga_total'],
+                     ex['aquecimento_series'],ex['aquecimento_repeticoes'],ex['aquecimento_carga'],
+                     ex['reconhecimento_series'],ex['reconhecimento_repeticoes'],ex['reconhecimento_carga']))
     flash('Treino criado. Agora você pode editar os exercícios.', 'success')
     return redirect(url_for('treino_editar', id=new_id))
 
@@ -664,23 +1055,129 @@ def treino_editar(id):
         flash('Treino atualizado.', 'success')
         return redirect(url_for('treino_editar', id=id))
     exs = query('SELECT * FROM exercicios WHERE treino_id=? ORDER BY bloco, ordem', (id,))
-    alunos_rows = query('SELECT id,nome FROM alunos ORDER BY nome')
-    return render_template('treino_editar.html', treino=treino, exercicios=exs, alunos=alunos_rows)
+    alunos_db = query('SELECT id,nome,objetivo,peso_atual,peso_inicial,altura_cadastro FROM alunos ORDER BY nome')
+    alunos_rows = []
+    for a in alunos_db:
+        peso = a['peso_atual'] or a['peso_inicial']
+        altura = a['altura_cadastro']
+        imc = round(peso/(altura*altura), 1) if peso and altura else None
+        alunos_rows.append({**dict(a), 'imc': imc, 'recomendacoes': recomendacoes_negocio(a['objetivo'], imc)})
+    return render_template('treino_editar.html', treino=treino, exercicios=exs, alunos=alunos_rows,
+                           catalogo=EXERCICIOS_CATALOGO, objetivos_padrao=OBJETIVOS_PADRAO)
 
 @app.route('/treinos/<int:id>/exercicio', methods=['POST'])
 @login_required
 @admin_required
 def exercicio_add(id):
-    execute('INSERT INTO exercicios(treino_id,bloco,nome,grupo_muscular,series,repeticoes,carga,descanso,observacoes,ordem) VALUES(?,?,?,?,?,?,?,?,?,?)', (id, request.form['bloco'], request.form['nome'], request.form.get('grupo_muscular'), request.form.get('series'), request.form.get('repeticoes'), request.form.get('carga'), request.form.get('descanso'), request.form.get('observacoes'), int(request.form.get('ordem') or 99)))
+    def num_or_none(name):
+        value = (request.form.get(name) or '').strip().replace(',', '.')
+        if not value:
+            return None
+        try:
+            return float(value)
+        except ValueError:
+            return None
+
+    tipo_carga = request.form.get('tipo_carga') or 'Livre / orientação'
+    carga_principal = (request.form.get('carga') or '').strip()
+    esquerda = num_or_none('carga_esquerda')
+    direita = num_or_none('carga_direita')
+    barra = num_or_none('peso_barra')
+    total = num_or_none('carga_total')
+
+    if tipo_carga == 'Por lado':
+        total = (esquerda or 0) + (direita or 0) + (barra or 0)
+    elif tipo_carga == 'Por halter':
+        try:
+            total = float(carga_principal.replace(',', '.')) * 2
+        except (ValueError, AttributeError):
+            total = None
+    elif tipo_carga == 'Total':
+        try:
+            total = float(carga_principal.replace(',', '.'))
+        except (ValueError, AttributeError):
+            pass
+
+    execute('''INSERT INTO exercicios(
+                treino_id,bloco,nome,grupo_muscular,series,repeticoes,carga,descanso,observacoes,ordem,dia_semana,
+                tipo_carga,carga_esquerda,carga_direita,peso_barra,carga_total,
+                aquecimento_series,aquecimento_repeticoes,aquecimento_carga,
+                reconhecimento_series,reconhecimento_repeticoes,reconhecimento_carga,catalogo_id,video_url
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+            (id, request.form.get('bloco') or 'A', request.form['nome'], request.form.get('grupo_muscular'),
+             request.form.get('series'), request.form.get('repeticoes'), carga_principal,
+             request.form.get('descanso'), request.form.get('observacoes'), parse_int(request.form.get('ordem')), request.form.get('dia_semana') or None,
+             tipo_carga, esquerda, direita, barra, total,
+             request.form.get('aquecimento_series'), request.form.get('aquecimento_repeticoes'), request.form.get('aquecimento_carga'),
+             request.form.get('reconhecimento_series'), request.form.get('reconhecimento_repeticoes'), request.form.get('reconhecimento_carga'),
+             request.form.get('catalogo_id') or request.form.get('nome'), request.form.get('video_url') or video_busca_url(request.form.get('nome',''))))
     flash('Exercício adicionado.', 'success')
     return redirect(url_for('treino_editar', id=id))
+
+@app.route('/exercicio/<int:id>/editar', methods=['POST'])
+@login_required
+@admin_required
+def exercicio_editar(id):
+    ex = query('SELECT * FROM exercicios WHERE id=?', (id,), one=True)
+    if not ex:
+        flash('Exercício não encontrado.', 'warning')
+        return redirect(url_for('treinos'))
+
+    def num_or_none(name):
+        value = (request.form.get(name) or '').strip().replace(',', '.')
+        if not value:
+            return None
+        try:
+            return float(value)
+        except ValueError:
+            return None
+
+    tipo_carga = request.form.get('tipo_carga') or 'Livre / orientação'
+    carga_principal = (request.form.get('carga') or '').strip()
+    esquerda = num_or_none('carga_esquerda')
+    direita = num_or_none('carga_direita')
+    barra = num_or_none('peso_barra')
+    total = num_or_none('carga_total')
+
+    if tipo_carga == 'Por lado':
+        total = (esquerda or 0) + (direita or 0) + (barra or 0)
+    elif tipo_carga == 'Por halter':
+        try:
+            total = float(carga_principal.replace(',', '.')) * 2
+        except (ValueError, AttributeError):
+            total = None
+    elif tipo_carga == 'Total':
+        try:
+            total = float(carga_principal.replace(',', '.'))
+        except (ValueError, AttributeError):
+            pass
+
+    execute('''UPDATE exercicios SET
+                bloco=?, nome=?, grupo_muscular=?, series=?, repeticoes=?, carga=?, descanso=?, observacoes=?, ordem=?, dia_semana=?,
+                tipo_carga=?, carga_esquerda=?, carga_direita=?, peso_barra=?, carga_total=?,
+                aquecimento_series=?, aquecimento_repeticoes=?, aquecimento_carga=?,
+                reconhecimento_series=?, reconhecimento_repeticoes=?, reconhecimento_carga=?, catalogo_id=?, video_url=?
+              WHERE id=?''',
+            (request.form.get('bloco') or 'A', request.form['nome'], request.form.get('grupo_muscular'),
+             request.form.get('series'), request.form.get('repeticoes'), carga_principal,
+             request.form.get('descanso'), request.form.get('observacoes'), parse_int(request.form.get('ordem')), request.form.get('dia_semana') or None,
+             tipo_carga, esquerda, direita, barra, total,
+             request.form.get('aquecimento_series'), request.form.get('aquecimento_repeticoes'), request.form.get('aquecimento_carga'),
+             request.form.get('reconhecimento_series'), request.form.get('reconhecimento_repeticoes'), request.form.get('reconhecimento_carga'),
+             request.form.get('catalogo_id') or request.form.get('nome'), request.form.get('video_url') or video_busca_url(request.form.get('nome','')), id))
+    flash('Exercício atualizado com sucesso.', 'success')
+    return redirect(url_for('treino_editar', id=ex['treino_id']))
 
 @app.route('/exercicio/<int:id>/remover', methods=['POST'])
 @login_required
 @admin_required
 def exercicio_remover(id):
     ex = query('SELECT * FROM exercicios WHERE id=?', (id,), one=True)
+    if not ex:
+        flash('Exercício não encontrado.', 'warning')
+        return redirect(url_for('treinos'))
     tid = ex['treino_id']
+    execute('DELETE FROM exercicio_execucoes WHERE exercicio_id=?', (id,))
     execute('DELETE FROM exercicios WHERE id=?', (id,))
     flash('Exercício removido.', 'success')
     return redirect(url_for('treino_editar', id=tid))
@@ -689,7 +1186,19 @@ def exercicio_remover(id):
 @login_required
 @admin_required
 def enviar_treino(id):
-    execute("UPDATE treinos SET status='Enviado', enviado_em=? WHERE id=?", (datetime.now().strftime('%d/%m/%Y %H:%M'), id))
+    treino = query('SELECT * FROM treinos WHERE id=?', (id,), one=True)
+    if not treino:
+        flash('Treino não encontrado.', 'danger')
+        return redirect(url_for('treinos'))
+    aluno_id = request.form.get('aluno_id') or treino['aluno_id']
+    if not aluno_id:
+        flash('Selecione um aluno antes de enviar o treino.', 'warning')
+        return redirect(url_for('treino_editar', id=id))
+    if treino['status'] == 'Modelo' or treino['aluno_id'] is None:
+        novo_id = clone_treino_para_aluno(treino, int(aluno_id))
+        flash('Modelo copiado e enviado ao aluno com sucesso. O modelo original foi preservado.', 'success')
+        return redirect(url_for('treino_editar', id=novo_id))
+    execute("UPDATE treinos SET aluno_id=?, status='Enviado', enviado_em=? WHERE id=?", (aluno_id, datetime.now().strftime('%d/%m/%Y %H:%M'), id))
     flash('Treino enviado para o aluno.', 'success')
     return redirect(url_for('treino_editar', id=id))
 
@@ -709,8 +1218,8 @@ def executar_treino(id):
         SELECT ex.*, ee.concluido, ee.carga_real, ee.reps_real, ee.comentario, ee.concluido_em
         FROM exercicios ex
         LEFT JOIN exercicio_execucoes ee ON ee.exercicio_id=ex.id AND ee.execucao_id=?
-        WHERE ex.treino_id=?
-        ORDER BY ex.bloco, ex.ordem
+        WHERE ex.treino_id=? AND ee.id IS NOT NULL
+        ORDER BY COALESCE(ex.dia_semana,''), ex.bloco, ex.ordem, ex.id
     ''', (execucao['id'], id))
     prog = progresso_execucao(execucao['id'])
     return render_template('treino_executar.html', treino=treino, execucao=execucao, exercicios=rows, progresso=prog)
@@ -812,6 +1321,7 @@ def relatorios():
     return render_template('relatorios.html', stats=stats, alunos=alunos_rows, mensalidades=financeiro_rows)
 
 if __name__ == '__main__':
+    validar_arquivos_essenciais()
     with app.app_context():
         init_db()
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)), debug=True)

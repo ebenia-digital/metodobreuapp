@@ -1,2 +1,227 @@
-{% extends 'base.html' %}{% from 'components.html' import sidebar %}
-{% block body %}<div class="app-shell">{{ sidebar('treinos') }}<main class="main-area"><div class="topbar"><div><h1>{{ treino.nome }}</h1><p>Editor visual de exercícios.</p></div><form method="post" action="{{ url_for('enviar_treino', id=treino.id) }}"><button class="btn btn-red">Enviar ao aluno</button></form></div><form class="panel form-grid mb-3" method="post"><label>Nome<input name="nome" value="{{ treino.nome }}"></label><label>Tipo<input name="tipo" value="{{ treino.tipo }}"></label><label>Dias<input name="dias_semana" value="{{ treino.dias_semana or '' }}"></label><label>Aluno<select name="aluno_id"><option value="">Modelo</option>{% for a in alunos %}<option value="{{ a.id }}" {{ 'selected' if treino.aluno_id==a.id else '' }}>{{ a.nome }}</option>{% endfor %}</select></label><label class="span2">Observações<textarea name="observacoes">{{ treino.observacoes or '' }}</textarea></label><button class="btn btn-darkline">Salvar dados</button></form><section class="dashboard-grid"><article class="panel"><h2>Exercícios</h2>{% for e in exercicios %}<div class="exercise-row"><div class="exercise-thumb"><strong>{{ e.bloco }}</strong></div><div><strong>{{ e.nome }}</strong><small>{{ e.grupo_muscular }} • {{ e.series }} séries • {{ e.repeticoes }} reps • {{ e.descanso }}</small><small>{{ e.observacoes }}</small></div><form method="post" action="{{ url_for('exercicio_remover', id=e.id) }}"><button class="icon-btn">×</button></form></div>{% endfor %}</article><article class="panel"><h2>Adicionar exercício</h2><form class="form-stack" method="post" action="{{ url_for('exercicio_add', id=treino.id) }}"><input name="bloco" placeholder="Bloco A/B/C"><input name="nome" placeholder="Nome do exercício"><input name="grupo_muscular" placeholder="Grupo muscular"><input name="series" placeholder="Séries"><input name="repeticoes" placeholder="Repetições"><input name="carga" placeholder="Carga"><input name="descanso" placeholder="Descanso"><input name="ordem" placeholder="Ordem"><textarea name="observacoes" placeholder="Observações"></textarea><button class="btn btn-red">Adicionar</button></form></article></section></main></div>{% endblock %}
+{% extends 'base.html' %}
+{% from 'components.html' import sidebar %}
+{% block body %}
+<div class="app-shell">
+  {{ sidebar('treinos') }}
+  <main class="main-area">
+    <div class="topbar">
+      <div>
+        <h1>{{ treino.nome }}</h1>
+        <p>Editor visual de exercícios.</p>
+      </div>
+      <form method="post" action="{{ url_for('enviar_treino', id=treino.id) }}" id="form-enviar-treino">
+        <input type="hidden" name="aluno_id" id="aluno_envio" value="{{ treino.aluno_id or '' }}">
+        <button class="btn btn-red">Enviar ao aluno</button>
+      </form>
+    </div>
+
+    <form class="panel form-grid mb-3 track-dirty" method="post" data-dirty-track="true">
+      <label>Nome<input name="nome" value="{{ treino.nome }}"></label>
+      <label>Tipo<input name="tipo" value="{{ treino.tipo }}"></label>
+      <label>Dias<input name="dias_semana" value="{{ treino.dias_semana or '' }}"></label>
+      <label>Aluno
+        <select name="aluno_id" id="aluno_id">
+          <option value="">Modelo</option>
+          {% for a in alunos %}
+          <option value="{{ a.id }}" data-objetivos="{{ a.objetivo or '' }}" data-imc="{{ a.imc or '' }}" data-recomendacoes='{{ a.recomendacoes|tojson }}' {{ 'selected' if treino.aluno_id==a.id else '' }}>{{ a.nome }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="span2">Observações<textarea name="observacoes">{{ treino.observacoes or '' }}</textarea></label>
+      <div class="span2 workout-save-area">
+        <button class="btn btn-red workout-save-btn" type="submit"><i data-lucide="save"></i> Salvar dados do treino</button>
+      </div>
+    </form>
+
+    <section id="business-advice" class="panel business-advice" style="display:none">
+      <div>
+        <span class="eyebrow">Inteligência de negócio</span>
+        <h2>Orientação para o perfil do aluno</h2>
+        <p id="advice-profile"></p>
+        <ul id="advice-list"></ul>
+        <small>Recomendação de apoio. A decisão final e a prescrição permanecem sob responsabilidade do profissional.</small>
+      </div>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="panel">
+        <h2>Exercícios</h2>
+        {% for e in exercicios %}
+        <div class="exercise-item">
+          <div class="exercise-row">
+            <div class="exercise-thumb"><strong>{{ e.bloco }}</strong></div>
+            <div class="exercise-summary">
+              <strong>{{ e.nome }}</strong>
+              <small>{{ e.dia_semana or 'Todos os dias' }} • {{ e.grupo_muscular }} • {{ e.series }} séries válidas • {{ e.repeticoes }} reps • {{ e|carga_exercicio }} • {{ e.descanso }}</small>
+              {% if e.aquecimento_series %}<small>Aquecimento: {{ e.aquecimento_series }} × {{ e.aquecimento_repeticoes or '-' }} • {{ e.aquecimento_carga or 'Carga livre' }}</small>{% endif %}
+              {% if e.reconhecimento_series %}<small>Reconhecimento: {{ e.reconhecimento_series }} × {{ e.reconhecimento_repeticoes or '-' }} • {{ e.reconhecimento_carga or 'Carga livre' }}</small>{% endif %}
+              <small>{{ e.observacoes }}</small>
+              {% if e.video_url %}<a class="exercise-video-link" href="{{ e.video_url }}" target="_blank" rel="noopener"><i data-lucide="play-circle"></i> Ver execução</a>{% endif %}
+            </div>
+            <div class="exercise-actions">
+              <button class="icon-btn exercise-edit-toggle" type="button" data-target="edit-exercise-{{ e.id }}" title="Editar exercício"><i data-lucide="pencil"></i></button>
+              <form method="post" action="{{ url_for('exercicio_remover', id=e.id) }}" class="confirm-action" data-confirm-title="Excluir exercício?" data-confirm-text="Esta ação removerá o exercício do treino e não poderá ser desfeita.">
+                <button class="icon-btn" type="submit" title="Excluir exercício">×</button>
+              </form>
+            </div>
+          </div>
+
+          <form id="edit-exercise-{{ e.id }}" class="panel form-grid exercise-edit-form track-dirty" data-dirty-track="true" method="post" action="{{ url_for('exercicio_editar', id=e.id) }}" hidden>
+            <label>Dia da semana
+              <select name="dia_semana">
+                <option value="" {{ 'selected' if not e.dia_semana else '' }}>Todos os dias</option>
+                {% for dia in ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'] %}<option {{ 'selected' if e.dia_semana==dia else '' }}>{{ dia }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Bloco<input name="bloco" value="{{ e.bloco or '' }}"></label>
+            <label>Grupo muscular
+              <select name="grupo_muscular" class="edit-grupo-muscular" required>
+                {% for grupo in catalogo.keys() %}<option value="{{ grupo }}" {{ 'selected' if e.grupo_muscular==grupo else '' }}>{{ grupo }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Exercício
+              <select name="nome" class="edit-nome-exercicio" data-current="{{ e.nome }}" required>
+                {% for item in catalogo.get(e.grupo_muscular, []) %}<option value="{{ item }}" {{ 'selected' if e.nome==item else '' }}>{{ item }}</option>{% endfor %}
+                {% if e.nome not in catalogo.get(e.grupo_muscular, []) %}<option value="{{ e.nome }}" selected>{{ e.nome }}</option>{% endif %}
+              </select>
+            </label>
+            <input type="hidden" name="catalogo_id" value="{{ e.catalogo_id or e.nome }}">
+            <label class="span2">Vídeo de execução<input name="video_url" type="url" value="{{ e.video_url or '' }}"></label>
+            <label>Tipo de carga
+              <select name="tipo_carga" class="edit-tipo-carga">
+                {% for tipo in ['Total','Por lado','Por halter','Por anilha','Peso corporal','Sem carga','Livre / orientação'] %}<option {{ 'selected' if e.tipo_carga==tipo else '' }}>{{ tipo }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Carga principal<input name="carga" value="{{ e.carga or '' }}"></label>
+            <label>Lado esquerdo (kg)<input name="carga_esquerda" value="{{ e.carga_esquerda or '' }}" inputmode="decimal"></label>
+            <label>Lado direito (kg)<input name="carga_direita" value="{{ e.carga_direita or '' }}" inputmode="decimal"></label>
+            <label>Peso da barra (kg)<input name="peso_barra" value="{{ e.peso_barra or '' }}" inputmode="decimal"></label>
+            <label>Carga total<input name="carga_total" value="{{ e.carga_total or '' }}" inputmode="decimal"></label>
+            <h3 class="span2 form-section-title">Aquecimento</h3>
+            <label>Séries<input name="aquecimento_series" value="{{ e.aquecimento_series or '' }}"></label>
+            <label>Repetições<input name="aquecimento_repeticoes" value="{{ e.aquecimento_repeticoes or '' }}"></label>
+            <label class="span2">Carga<input name="aquecimento_carga" value="{{ e.aquecimento_carga or '' }}"></label>
+            <h3 class="span2 form-section-title">Reconhecimento de carga</h3>
+            <label>Séries<input name="reconhecimento_series" value="{{ e.reconhecimento_series or '' }}"></label>
+            <label>Repetições<input name="reconhecimento_repeticoes" value="{{ e.reconhecimento_repeticoes or '' }}"></label>
+            <label class="span2">Carga<input name="reconhecimento_carga" value="{{ e.reconhecimento_carga or '' }}"></label>
+            <h3 class="span2 form-section-title">Séries válidas</h3>
+            <label>Séries<input name="series" value="{{ e.series or '' }}"></label>
+            <label>Repetições<input name="repeticoes" value="{{ e.repeticoes or '' }}"></label>
+            <label>Descanso<input name="descanso" value="{{ e.descanso or '' }}"></label>
+            <label>Ordem<input name="ordem" type="number" min="1" step="1" value="{{ e.ordem or '' }}"></label>
+            <label class="span2">Observações<textarea name="observacoes">{{ e.observacoes or '' }}</textarea></label>
+            <div class="span2 exercise-edit-actions">
+              <button class="btn btn-red" type="submit"><i data-lucide="save"></i> Salvar edição</button>
+              <button class="btn btn-darkline exercise-edit-cancel" type="button" data-target="edit-exercise-{{ e.id }}">Cancelar</button>
+            </div>
+          </form>
+        </div>
+        {% endfor %}
+      </article>
+
+      <article class="panel">
+        <h2>Adicionar exercício</h2>
+        <form class="form-stack" method="post" action="{{ url_for('exercicio_add', id=treino.id) }}">
+          <select name="dia_semana"><option value="">Todos os dias</option><option>Segunda</option><option>Terça</option><option>Quarta</option><option>Quinta</option><option>Sexta</option><option>Sábado</option><option>Domingo</option></select>
+          <input name="bloco" placeholder="Bloco A/B/C">
+          <select name="grupo_muscular" id="grupo_muscular" required><option value="">Selecione o grupo muscular</option>{% for grupo in catalogo.keys() %}<option>{{ grupo }}</option>{% endfor %}</select>
+          <select name="nome" id="nome_exercicio" required disabled><option value="">Primeiro selecione o grupo muscular</option></select>
+          <input type="hidden" name="catalogo_id" id="catalogo_id">
+          <label class="video-field">Vídeo de execução<input name="video_url" id="video_url" type="url" placeholder="Link do YouTube (gerado automaticamente; pode ser substituído)"></label>
+          <select name="tipo_carga" id="tipo_carga"><option>Total</option><option>Por lado</option><option>Por halter</option><option>Por anilha</option><option>Peso corporal</option><option>Sem carga</option><option selected>Livre / orientação</option></select>
+          <div id="carga_principal"><input name="carga" placeholder="Carga principal em kg"></div>
+          <div id="carga_lados" style="display:none"><input name="carga_esquerda" inputmode="decimal" placeholder="Lado esquerdo (kg)"><input name="carga_direita" inputmode="decimal" placeholder="Lado direito (kg)"><input name="peso_barra" inputmode="decimal" placeholder="Peso da barra (kg)"></div>
+          <input name="carga_total" inputmode="decimal" placeholder="Carga total (opcional)" id="carga_total">
+          <h3 class="form-section-title">Aquecimento</h3><input name="aquecimento_series" placeholder="Séries de aquecimento"><input name="aquecimento_repeticoes" placeholder="Repetições de aquecimento"><input name="aquecimento_carga" placeholder="Carga de aquecimento">
+          <h3 class="form-section-title">Reconhecimento de carga</h3><input name="reconhecimento_series" placeholder="Séries de reconhecimento"><input name="reconhecimento_repeticoes" placeholder="Repetições de reconhecimento"><input name="reconhecimento_carga" placeholder="Carga de reconhecimento">
+          <h3 class="form-section-title">Séries válidas</h3><input name="series" placeholder="Séries válidas"><input name="repeticoes" placeholder="Repetições válidas"><input name="descanso" placeholder="Descanso"><input name="ordem" type="number" min="1" step="1" placeholder="Ordem"><textarea name="observacoes" placeholder="Observações"></textarea>
+          <button class="btn btn-red">Adicionar</button>
+        </form>
+      </article>
+    </section>
+  </main>
+</div>
+<script>
+(function(){
+  const catalogo={{ catalogo|tojson }};
+  const tipo=document.getElementById('tipo_carga');
+  const principal=document.getElementById('carga_principal');
+  const lados=document.getElementById('carga_lados');
+  const total=document.getElementById('carga_total');
+  function atualizar(){
+    const v=tipo.value;
+    lados.style.display=v==='Por lado'?'grid':'none';
+    principal.style.display=['Peso corporal','Sem carga','Livre / orientação'].includes(v)?'none':'block';
+    total.style.display=v==='Por lado'?'none':'block';
+  }
+  tipo.addEventListener('change',atualizar); atualizar();
+
+  const grupo=document.getElementById('grupo_muscular');
+  const nome=document.getElementById('nome_exercicio');
+  const catalogoId=document.getElementById('catalogo_id');
+  const video=document.getElementById('video_url');
+  function atualizarExercicios(){
+    const itens=catalogo[grupo.value] || [];
+    nome.innerHTML=itens.length?'<option value="">Selecione o exercício</option>':'<option value="">Primeiro selecione o grupo muscular</option>';
+    itens.forEach(item=>{ const op=document.createElement('option'); op.value=item; op.textContent=item; nome.appendChild(op); });
+    nome.disabled=!itens.length; catalogoId.value=''; video.value='';
+  }
+  function atualizarVideo(){
+    catalogoId.value=nome.value;
+    video.value=nome.value ? 'https://www.youtube.com/results?search_query='+encodeURIComponent(nome.value+' execução correta exercício') : '';
+  }
+  grupo.addEventListener('change',atualizarExercicios);
+  nome.addEventListener('change',atualizarVideo);
+
+  document.querySelectorAll('.edit-grupo-muscular').forEach(select=>{
+    select.addEventListener('change',()=>{
+      const form=select.closest('form');
+      const nomeSelect=form.querySelector('.edit-nome-exercicio');
+      const itens=catalogo[select.value] || [];
+      nomeSelect.innerHTML='';
+      itens.forEach(item=>{ const op=document.createElement('option'); op.value=item; op.textContent=item; nomeSelect.appendChild(op); });
+      form.querySelector('input[name="catalogo_id"]').value=nomeSelect.value || '';
+    });
+  });
+  document.querySelectorAll('.edit-nome-exercicio').forEach(select=>{
+    select.addEventListener('change',()=>{
+      const form=select.closest('form');
+      form.querySelector('input[name="catalogo_id"]').value=select.value;
+      const videoInput=form.querySelector('input[name="video_url"]');
+      if(!videoInput.value || videoInput.value.includes('youtube.com/results?search_query=')){
+        videoInput.value='https://www.youtube.com/results?search_query='+encodeURIComponent(select.value+' execução correta exercício');
+      }
+    });
+  });
+
+  document.querySelectorAll('.exercise-edit-toggle').forEach(btn=>btn.addEventListener('click',()=>{
+    const form=document.getElementById(btn.dataset.target);
+    form.hidden=!form.hidden;
+    if(!form.hidden) form.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }));
+  document.querySelectorAll('.exercise-edit-cancel').forEach(btn=>btn.addEventListener('click',()=>{
+    const form=document.getElementById(btn.dataset.target);
+    if(form.dataset.isDirty==='true'){
+      Swal.fire({title:'Descartar alterações?',text:'As edições realizadas neste exercício ainda não foram salvas.',icon:'warning',showCancelButton:true,confirmButtonText:'Descartar',cancelButtonText:'Continuar editando',background:'#111216',color:'#fff',confirmButtonColor:'#ef1f25'}).then(r=>{if(r.isConfirmed){form.dataset.isDirty='false';form.hidden=true;form.reset();}});
+    }else{form.hidden=true;}
+  }));
+
+  const aluno=document.getElementById('aluno_id');
+  const advice=document.getElementById('business-advice');
+  const profile=document.getElementById('advice-profile');
+  const list=document.getElementById('advice-list');
+  function atualizarConselho(){
+    const op=aluno.options[aluno.selectedIndex];
+    if(!op || !op.value){ advice.style.display='none'; return; }
+    const objetivos=op.dataset.objetivos || 'Sem objetivos cadastrados';
+    const imc=op.dataset.imc ? ' • IMC de referência: '+op.dataset.imc : '';
+    let recs=[]; try{ recs=JSON.parse(op.dataset.recomendacoes || '[]'); }catch(e){}
+    profile.textContent='Objetivos: '+objetivos+imc;
+    list.innerHTML=''; recs.forEach(r=>{const li=document.createElement('li'); li.textContent=r; list.appendChild(li);});
+    advice.style.display='block';
+  }
+  aluno.addEventListener('change',atualizarConselho); atualizarConselho();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}{% from 'components.html' import sidebar %}
+{% block title %}Acompanhamento de Treinos{% endblock %}
+{% block body %}
+<div class="app-shell">{{ sidebar('acompanhamento') }}
+<main class="main-area">
+  <div class="topbar"><div><h1>Central de Acompanhamento</h1><p>Veja em uma única tela quem treinou, quem está treinando e quem precisa de incentivo.</p></div><form class="monitor-date-form" method="get"><label>Data<div class="date-field"><input type="date" name="data" value="{{ data_selecionada }}" onchange="this.form.submit()"></div></label></form></div>
+
+  <div class="kpi-grid monitor-kpis">
+    <article class="kpi"><span>Programados</span><strong>{{ totais.programados }}</strong><i data-lucide="calendar-days"></i></article>
+    <article class="kpi"><span>Concluídos</span><strong class="green">{{ totais.concluidos }}</strong><i data-lucide="circle-check-big"></i></article>
+    <article class="kpi"><span>Em andamento</span><strong>{{ totais.andamento }}</strong><i data-lucide="activity"></i></article>
+    <article class="kpi"><span>Pendentes</span><strong class="redtxt">{{ totais.pendentes }}</strong><i data-lucide="clock-alert"></i></article>
+  </div>
+
+  <section class="panel mt-3"><div class="panel-title"><div><span class="eyebrow">Movimento do dia</span><h2>{{ data_ref.strftime('%d/%m/%Y') }}</h2></div><span>{{ linhas|length }} treino(s)</span></div>
+    <div class="monitor-list">
+      {% for item in linhas %}
+      <article class="monitor-row status-{{ item.status|lower|replace('í','i')|replace(' ','-') }}">
+        <div class="monitor-status-dot"></div>
+        <div class="monitor-person"><strong>{{ item.treino.aluno_nome }}</strong><small>{{ item.treino.nome }}</small></div>
+        <div class="monitor-progress"><div class="progress-track"><span style="width:{{ item.progresso.pct }}%"></span></div><small>{{ item.progresso.done }}/{{ item.progresso.total }} exercícios · {{ item.progresso.pct }}%</small></div>
+        <div class="monitor-status"><span class="badge-status {{ 'inactive' if item.status!='Concluído' else '' }}">{{ item.status }}</span><small>{{ item.horario }}</small></div>
+        <div class="monitor-actions"><a class="icon-btn" title="Abrir ficha" href="{{ url_for('aluno_ficha', id=item.treino.aluno_id, aba='treinos') }}"><i data-lucide="user-round-search"></i></a>{% if item.status=='Pendente' and item.whatsapp_url %}<a class="icon-btn whatsapp-action" target="_blank" title="Motivar pelo WhatsApp" href="{{ item.whatsapp_url }}"><i data-lucide="message-circle-heart"></i></a>{% endif %}</div>
+        {% if item.feedback or item.comentarios %}<details class="monitor-feedback"><summary><i data-lucide="message-square-text"></i>Ver comentários do aluno</summary>{% if item.feedback %}<div class="student-feedback"><span>Comentário final</span><p>“{{ item.feedback }}”</p></div>{% endif %}{% for c in item.comentarios %}<div class="exercise-comment-line"><strong>{{ c.nome }}</strong><p>{{ c.comentario }}</p><small>Carga: {{ c.carga_real or '-' }} · Repetições: {{ c.reps_real or '-' }}</small></div>{% endfor %}</details>{% endif %}
+      </article>
+      {% else %}<div class="empty-state"><i data-lucide="calendar-x"></i><p>Nenhum treino programado para esta data.</p></div>{% endfor %}
+    </div>
+  </section>
+
+  <section class="panel mt-3"><div class="panel-title"><div><span class="eyebrow">Histórico geral</span><h2>Últimas execuções</h2></div><span>Até 100 registros</span></div><div class="table-scroll"><table class="premium-table"><thead><tr><th>Data</th><th>Aluno</th><th>Treino</th><th>Status</th><th>Finalização</th><th>Feedback</th></tr></thead><tbody>{% for h in historico %}<tr><td>{{ h.data_execucao }}</td><td>{{ h.aluno_nome }}</td><td>{{ h.treino_nome }}</td><td><span class="badge-status {{ 'inactive' if h.status!='Concluído' else '' }}">{{ h.status }}</span></td><td>{{ h.finalizado_em or '-' }}</td><td>{{ h.feedback or '-' }}</td></tr>{% else %}<tr><td colspan="6">Nenhuma execução registrada.</td></tr>{% endfor %}</tbody></table></div></section>
+</main></div>
+{% endblock %}

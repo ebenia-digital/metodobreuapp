@@ -6,9 +6,9 @@
     <label>Nome<input name="nome" value="{{ aluno.nome if aluno else '' }}" required></label>
     <label>E-mail<input type="email" name="email" value="{{ aluno.email if aluno else '' }}"></label>
     <label>Telefone / WhatsApp<input name="telefone" value="{{ aluno.telefone if aluno else '' }}"></label>
-    <label>Data de nascimento<div class="date-field"><input type="date" name="data_nascimento" value="{{ aluno.data_nascimento if aluno and aluno.data_nascimento else '' }}"><i data-lucide="calendar-days"></i></div></label>
+    <label>Data de nascimento<div class="date-field"><input type="date" name="data_nascimento" value="{{ aluno.data_nascimento if aluno and aluno.data_nascimento else '' }}"></div></label>
     <label>Sexo<select name="sexo"><option value="">Selecione</option>{% for s in ['Feminino','Masculino','Outro','Prefiro não informar'] %}<option value="{{ s }}" {{ 'selected' if aluno and aluno.sexo==s else '' }}>{{ s }}</option>{% endfor %}</select></label>
-    <label>Objetivo<input name="objetivo" value="{{ aluno.objetivo if aluno else '' }}"></label>
+    <div class="span2"><label class="field-label">Objetivos do aluno</label><div class="objective-tags">{% set atuais = (aluno.objetivo or '').split(',') if aluno else [] %}{% for objetivo in objetivos_padrao %}<label class="objective-tag"><input type="checkbox" name="objetivos" value="{{ objetivo }}" {% if objetivo in atuais|map('trim')|list %}checked{% endif %}><span>{{ objetivo }}</span></label>{% endfor %}</div><small class="form-help">Selecione um ou mais objetivos. Eles serão usados como TAGs e apoiarão as recomendações ao personal.</small></div>
     <label>Modalidade<select name="modalidade">{% set modalidade = aluno.modalidade if aluno else 'Híbrido' %}<option {{ 'selected' if modalidade=='Presencial' else '' }}>Presencial</option><option {{ 'selected' if modalidade=='Online' else '' }}>Online</option><option {{ 'selected' if modalidade=='Híbrido' else '' }}>Híbrido</option></select></label>
     {% if aluno %}
       <label>CPF<input name="cpf" value="{{ aluno.cpf or '' }}"></label>

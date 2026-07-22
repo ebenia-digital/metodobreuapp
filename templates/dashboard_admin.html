@@ -8,8 +8,8 @@
 <article class="kpi"><span>Receita mensal</span><strong>R$ {{ '%.2f'|format(stats.receita_prevista) }}</strong><small class="green">Prevista</small><i data-lucide="badge-dollar-sign"></i></article>
 </section>
 <section class="dashboard-grid">
-<article class="panel chart-panel"><div class="panel-title"><h2>Evolução de Alunos</h2><select><option>Este mês</option></select></div><canvas id="alunosChart"></canvas></article>
-<article class="panel"><div class="panel-title"><h2>Receita Mensal</h2></div><canvas id="receitaChart"></canvas></article>
+<article class="panel chart-panel"><div class="panel-title"><h2>Movimentação de Alunos</h2><select><option>Últimos 6 meses</option></select></div><canvas id="alunosChart" data-labels='{{ chart_alunos.labels|tojson }}' data-ativos='{{ chart_alunos.ativos|tojson }}' data-entradas='{{ chart_alunos.entradas|tojson }}' data-saidas='{{ chart_alunos.saidas|tojson }}'></canvas></article>
+<article class="panel"><div class="panel-title"><h2>Receita Mensal</h2></div><canvas id="receitaChart" data-recebido="{{ chart_receita.recebido }}" data-pendente="{{ chart_receita.pendente }}"></canvas></article>
 <article class="panel"><div class="panel-title"><h2>Pagamentos recentes</h2><a href="{{ url_for('financeiro') }}">Ver todos</a></div>{% for m in mensalidades %}<div class="mini-row"><div class="mini-avatar">{{ m.aluno[0] }}</div><div><strong>{{ m.aluno }}</strong><small>{{ m.mes }} • {{ m.status }}</small></div><span>R$ {{ '%.2f'|format(m.valor) }}</span></div>{% endfor %}</article>
 <article class="panel"><div class="panel-title"><h2>Notificações</h2><form method="post" action="{{ url_for('marcar_notificacoes') }}"><button class="btn btn-sm btn-darkline">Marcar lidas</button></form></div>{% for n in notifs %}<div class="mini-row"><div class="mini-avatar">!</div><div><strong>{{ n.titulo }}</strong><small>{{ n.mensagem }}</small></div><span>{{ 'Nova' if not n.lida else 'Lida' }}</span></div>{% endfor %}</article>
 </section></main></div>{% endblock %}
